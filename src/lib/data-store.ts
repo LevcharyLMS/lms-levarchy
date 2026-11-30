@@ -246,6 +246,7 @@ const initialProfiles: UserProfile[] = [
     role: 'ADMIN',
     first_name: 'Admin',
     last_name: 'Levchary',
+    password_hash: 'cc122078a8484b8a1769246a31a0c4bf:f2265a80c22170e16010c80d372e3105a4cee2e61bb6b66a1ef5c873fbd12e21f46a0686c84018a168f1aab121e08da10b55f8b3a43e353ee13230540d43c5c6',
     avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
     phone: '+1 (617) 555-0100',
     country: 'US',
