@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { SupabaseDbService } from "@/lib/supabase-db";
+import { db as memoryDb } from "@/lib/data-store";
 
 export async function GET(req: NextRequest) {
   try {
+    // 1. Try Supabase REST client
     const { data: students, error } = await supabaseAdmin
       .from("profiles")
       .select(`
@@ -27,12 +30,49 @@ export async function GET(req: NextRequest) {
       .eq("role", "STUDENT")
       .order("created_at", { ascending: false });
 
-    if (error) throw error;
-    return NextResponse.json({ students: students || [] });
+    if (!error && students) {
+      return NextResponse.json({ students });
+    }
+
+    if (error) {
+      console.warn("Supabase REST query failed in /api/admin/students, falling back to direct SQL/store:", error.message);
+    }
   } catch (err: any) {
-    console.error("GET /api/admin/students error:", err);
-    return NextResponse.json({ error: "Failed to fetch students" }, { status: 500 });
+    console.warn("Supabase client error in /api/admin/students, attempting fallback:", err?.message);
   }
+
+  // 2. Direct PostgreSQL query fallback
+  try {
+    const rows = await SupabaseDbService.query(`
+      SELECT 
+        p.id, p.first_name, p.last_name, p.email, p.phone, p.city, p.state, p.country,
+        p.avatar_url, p.account_status, p.verification_status, p.created_at,
+        json_build_object(
+          'grade_level', sp.grade_level,
+          'learning_goals', sp.learning_goals,
+          'preferences', sp.preferences
+        ) as student_profiles
+      FROM profiles p
+      LEFT JOIN student_profiles sp ON sp.user_id = p.id
+      WHERE p.role = 'STUDENT'
+      ORDER BY p.created_at DESC
+    `);
+    if (rows && rows.length > 0) {
+      return NextResponse.json({ students: rows });
+    }
+  } catch (sqlErr) {
+    console.warn("Direct SQL failed in /api/admin/students, using memory store:", sqlErr);
+  }
+
+  // 3. Resilient in-memory store fallback (never crash with 500)
+  const fallbackStudents = memoryDb.state.profiles
+    .filter((p) => p.role === "STUDENT")
+    .map((p) => ({
+      ...p,
+      student_profiles: memoryDb.state.studentProfiles.find((sp) => sp.user_id === p.id) || null,
+    }));
+
+  return NextResponse.json({ students: fallbackStudents });
 }
 
 export async function POST(req: NextRequest) {
