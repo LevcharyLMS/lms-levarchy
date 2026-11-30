@@ -28,7 +28,7 @@ export const pool =
   new Pool({
     connectionString:
       process.env.DATABASE_URL ||
-      'postgresql://postgres.xegsdlkpdwwmojdatuwb:iTI6MBFuBxvDZaJ9@aws-0-ap-northeast-2.pooler.supabase.com:6543/postgres',
+      'postgresql://postgres:postgres@localhost:5432/postgres',
     ssl: { rejectUnauthorized: false },
     max: 15,
     connectionTimeoutMillis: 10000,

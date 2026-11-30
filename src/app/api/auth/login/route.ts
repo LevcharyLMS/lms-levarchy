@@ -47,8 +47,8 @@ export async function POST(req: Request) {
       isPasswordValid = verifyPassword(password, user.password_hash);
     } else if (user.role === "ADMIN" || email.toLowerCase().includes("admin")) {
       // Fallback for initial admin bootstrap if password_hash not yet seeded in database
-      const envAdminPassword = process.env.INITIAL_ADMIN_PASSWORD || "LevcharyLMS@2026";
-      if (password === envAdminPassword) {
+      const envAdminPassword = process.env.INITIAL_ADMIN_PASSWORD;
+      if (envAdminPassword && password === envAdminPassword) {
         isPasswordValid = true;
       }
     } else {
