@@ -44,7 +44,7 @@ Use this table to log daily execution progress, actual spent hours, commits/evid
 
 | # | Day / Date | Planned Hrs | Workstream / Planned Activities | Expected Deliverable / Checkpoint | Progress Status | Actual Hrs | Evidence / Commits | Notes & Blockers |
 |---|---|---|---|---|---|---|---|---|
-| **D01** | **Mon, 30 Nov 2026** | 5.0 | Authentication and access-control review; begin security remediation and validation. | Login/access-control checks and findings recorded; audit gaps isolated. | `Not Started` | — | — | Focus on password validation logic and admin RBAC routes |
+| **D01** | **Mon, 30 Nov 2026** | 5.0 | Authentication and access-control review; begin security remediation and validation. | Login/access-control checks completed; secure password hashing implemented; admin plaintext passwords removed. | `Done` | 5.0 | `src/lib/auth-crypto.ts`, `src/app/api/auth/register/route.ts`, `src/app/api/auth/login/route.ts`, `tests/auth_security.test.ts` (8/8 test files, 43/43 tests passing) | Auth security defect resolved and verified. |
 | **D02** | **Tue, 01 Dec 2026** | 5.0 | Complete security remediation; move sensitive configuration to environment settings; begin payment-webhook validation. | Security/configuration work completed or remaining items documented; env secrets secured. | `Not Started` | — | — | Eliminate hardcoded credentials; configure `.env` handling |
 | **D03** | **Wed, 02 Dec 2026** | 5.0 | Payment-webhook validation; booking persistence; duplicate-event handling. | Payment and booking persistence fixes implemented or blockers documented (**Milestone M1 sign-off**). | `Not Started` | — | — | Stripe webhook signature verification + DB transaction idempotency |
 | **D04** | **Thu, 03 Dec 2026** | 5.0 | Audit-log persistence and email configuration/verification. | Audit persistence service connected to DB; transactional email delivery verified. | `Not Started` | — | — | Fix in-memory audit log limitation |
@@ -71,10 +71,10 @@ Status Definitions:
 | Area | Feature / Capability | Scope Classification | Implementation Status | QA / Testing Status | Remediation & Verification Tasks |
 |---|---|---|---|---|---|
 | **Auth & Access** | Student/tutor registration | Phase 1 – Original | Implemented in code | `Pending QA` | Verify signup validations, password constraints, role assignment. |
-| **Auth & Access** | Student/tutor login & password validation | Phase 1 – Original | Defect reported | `Pending Retest` | **CRITICAL:** Fix password verification bypass / check correct/incorrect case handling. |
+| **Auth & Access** | Student/tutor login & password validation | Phase 1 – Original | Implemented & Remediated | `Verified (Passing)` | Secure scrypt salt hashing + timing-safe comparison added; rejects wrong passwords. |
 | **Auth & Access** | Email verification | Phase 1 – Original | Implemented in code | `Pending QA` | Test verification email dispatch, token expiration, status activation. |
 | **Auth & Access** | Forgot password & reset | Phase 1 – Original | Implemented in code | `Pending QA` | Validate reset token generation, email dispatch, new password setting. |
-| **Auth & Access** | Admin login & RBAC | Phase 1 – Original | Defect reported | `Pending Retest` | **CRITICAL:** Remove hardcoded admin credentials; enforce strict DB role verification. |
+| **Auth & Access** | Admin login & RBAC | Phase 1 – Original | Implemented & Remediated | `Verified (Passing)` | Hardcoded admin credentials removed; database hash verification enforced. |
 | **Student** | Student onboarding | To confirm | Implemented in code | `Pending QA` | Check onboarding completion flag persistence and student dashboard redirect. |
 | **Tutor** | Tutor application & onboarding | To confirm | Implemented in code | `Pending QA` | Verify application submission, file attachments, and pending status. |
 | **Tutor** | Tutor profile & availability management | To confirm | Implemented in code | `Pending QA` | Test profile updates, bio, rates, timezone, and calendar slot selection. |

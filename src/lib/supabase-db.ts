@@ -2247,6 +2247,7 @@ export class SupabaseDbService {
     first_name: string;
     last_name: string;
     role: 'STUDENT' | 'INSTRUCTOR' | 'TUTOR' | 'ADMIN';
+    password_hash?: string;
     phone?: string;
     city?: string;
     state?: string;
@@ -2261,8 +2262,8 @@ export class SupabaseDbService {
 
     try {
       const rows = await this.query(
-        `INSERT INTO profiles (id, email, first_name, last_name, role, phone, city, state, account_status, verification_status, email_verified, verification_token, verification_token_expires_at, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'ACTIVE', $9, $10, $11, $12, $13, $14)
+        `INSERT INTO profiles (id, email, first_name, last_name, role, password_hash, phone, city, state, account_status, verification_status, email_verified, verification_token, verification_token_expires_at, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'ACTIVE', $10, $11, $12, $13, $14, $15)
          RETURNING *`,
         [
           id,
@@ -2270,6 +2271,7 @@ export class SupabaseDbService {
           data.first_name.trim(),
           data.last_name.trim(),
           data.role,
+          data.password_hash || null,
           data.phone || null,
           data.city || null,
           data.state || null,
@@ -2315,6 +2317,7 @@ export class SupabaseDbService {
       first_name: data.first_name.trim(),
       last_name: data.last_name.trim(),
       role: data.role,
+      password_hash: data.password_hash || null,
       phone: data.phone || null,
       city: data.city || null,
       state: data.state || null,

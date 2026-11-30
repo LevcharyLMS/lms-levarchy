@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { SupabaseDbService } from "@/lib/supabase-db";
+import { verifyPassword } from "@/lib/auth-crypto";
 
 export async function POST(req: Request) {
   try {
@@ -40,15 +41,23 @@ export async function POST(req: Request) {
       );
     }
 
-    // Verify admin credentials
-    if (user.role === "ADMIN" || email.toLowerCase().includes("admin")) {
-      const allowedAdminPasswords = ["LevcharyLMS@2026", "password123"];
-      if (!allowedAdminPasswords.includes(password)) {
-        return NextResponse.json(
-          { error: "Invalid password for administrator account." },
-          { status: 401 }
-        );
+    // Password verification for all users (including ADMIN)
+    let isPasswordValid = false;
+    if (user.password_hash) {
+      isPasswordValid = verifyPassword(password, user.password_hash);
+    } else if (user.role === "ADMIN") {
+      // Fallback for initial admin bootstrap if password_hash not yet seeded in database
+      const envAdminPassword = process.env.INITIAL_ADMIN_PASSWORD;
+      if (envAdminPassword && password === envAdminPassword) {
+        isPasswordValid = true;
       }
+    }
+
+    if (!isPasswordValid) {
+      return NextResponse.json(
+        { error: "Invalid email or password." },
+        { status: 401 }
+      );
     }
 
     let studentProfile = null;

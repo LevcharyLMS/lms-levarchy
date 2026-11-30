@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { SupabaseDbService } from "@/lib/supabase-db";
 import { BrevoService } from "@/lib/brevo";
+import { hashPassword } from "@/lib/auth-crypto";
 
 export async function POST(req: Request) {
   try {
@@ -66,12 +67,16 @@ export async function POST(req: Request) {
     const token = crypto.randomBytes(32).toString("hex");
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
+    // Securely hash password using scrypt
+    const passwordHash = hashPassword(password);
+
     // Create user profile
     const user = await SupabaseDbService.createUser({
       email: email.toLowerCase().trim(),
       first_name: firstName.trim(),
       last_name: lastName.trim(),
       role: role === "TUTOR" ? "TUTOR" : "STUDENT",
+      password_hash: passwordHash,
       email_verified: false,
       verification_token: token,
       verification_token_expires_at: expiresAt,

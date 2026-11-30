@@ -1060,6 +1060,7 @@ class DataStore {
     last_name?: string;
     firstName?: string;
     lastName?: string;
+    password_hash?: string;
     accountStatus?: any;
     emailVerified?: boolean;
     verificationStatus?: any;
@@ -1068,12 +1069,13 @@ class DataStore {
     const ln = profile.last_name || profile.lastName || '';
     const newUser: UserProfile = {
       ...profile,
-      id: `usr-test-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+      id: profile.id || `usr-test-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
       email: profile.email,
       role: profile.role,
       first_name: fn,
       last_name: ln,
       full_name: `${fn} ${ln}`.trim(),
+      password_hash: profile.password_hash || null,
       account_status: profile.account_status || profile.accountStatus || 'ACTIVE',
       email_verified: profile.email_verified ?? profile.emailVerified ?? true,
       verification_status: profile.verification_status || profile.verificationStatus || 'NOT_SUBMITTED',
