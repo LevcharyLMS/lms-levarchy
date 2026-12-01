@@ -325,8 +325,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <div className="flex min-h-screen bg-[#F8FAFC]">
-      {/* Desktop Persistent Admin Sidebar (260px) */}
-      <aside className="hidden lg:flex flex-col w-[260px] border-r border-slate-200/80 bg-white justify-between shrink-0 h-screen sticky top-0">
+      {/* Mobile Sidebar Backdrop */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs lg:hidden"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      {/* Desktop Persistent Admin Sidebar (260px) + Mobile Drawer */}
+      <aside
+        className={`${
+          mobileOpen ? "fixed inset-y-0 left-0 z-50 flex" : "hidden lg:flex"
+        } flex-col w-[260px] border-r border-slate-200/80 bg-white justify-between shrink-0 h-screen lg:sticky top-0`}
+      >
         {/* Top Header & Search Area */}
         <div className="p-4 space-y-3.5 overflow-hidden flex flex-col flex-1">
           {/* Workspace Pill */}
