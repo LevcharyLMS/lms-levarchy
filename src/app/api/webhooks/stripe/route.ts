@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/data-store";
 import { BookingService } from "@/services/booking";
 import { AuditService } from "@/services/audit";
+import { StripeService } from "@/services/stripe";
 
-// In-memory set for idempotency tracking
+// In-memory set for idempotency tracking (supplemented by DB status checks)
 const processedWebhookEvents = new Set<string>();
 
 export async function POST(req: NextRequest) {
@@ -11,23 +11,36 @@ export async function POST(req: NextRequest) {
     const signature = req.headers.get("stripe-signature");
     const rawBody = await req.text();
 
-    // In production with live Stripe:
-    // const event = stripe.webhooks.constructEvent(rawBody, signature!, process.env.STRIPE_WEBHOOK_SECRET!);
-    // For development/mock adapter, parse body safely:
+    if (!signature) {
+      return NextResponse.json(
+        { error: "Missing stripe-signature header" },
+        { status: 400 }
+      );
+    }
+
     let event: any;
-    try {
+    const hasWebhookSecret =
+      Boolean(process.env.STRIPE_WEBHOOK_SECRET) &&
+      !process.env.STRIPE_WEBHOOK_SECRET?.includes("sample");
+
+    if (hasWebhookSecret) {
+      try {
+        event = StripeService.constructWebhookEvent(rawBody, signature);
+      } catch (sigErr: any) {
+        console.error("Stripe webhook signature verification failed:", sigErr.message);
+        return NextResponse.json(
+          { error: `Webhook signature verification failed: ${sigErr.message}` },
+          { status: 400 }
+        );
+      }
+    } else if (process.env.NODE_ENV === "production") {
+      return NextResponse.json(
+        { error: "STRIPE_WEBHOOK_SECRET is not configured in production" },
+        { status: 500 }
+      );
+    } else {
+      // Non-production fallback when STRIPE_WEBHOOK_SECRET is not set: require valid JSON
       event = JSON.parse(rawBody);
-    } catch {
-      event = {
-        id: `evt_mock_${Date.now()}`,
-        type: "checkout.session.completed",
-        data: {
-          object: {
-            id: `cs_mock_${Date.now()}`,
-            metadata: { bookingId: "bk-101", bookingNumber: "LEV-202609-A8F2K" },
-          },
-        },
-      };
     }
 
     // RULE 24: Idempotent event processing. Never process the same event twice.

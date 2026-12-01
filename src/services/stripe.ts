@@ -18,6 +18,21 @@ export class StripeService {
   }
 
   /**
+   * Verify Stripe webhook signature and construct the event
+   */
+  static constructWebhookEvent(rawBody: string, signature: string): Stripe.Event {
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    if (!webhookSecret) {
+      throw new Error('STRIPE_WEBHOOK_SECRET is not configured');
+    }
+    const stripe = this.getClient();
+    if (!stripe) {
+      throw new Error('STRIPE_SECRET_KEY is not configured');
+    }
+    return stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
+  }
+
+  /**
    * Create a checkout session for a class booking
    */
   static async createCheckoutSession(params: {
