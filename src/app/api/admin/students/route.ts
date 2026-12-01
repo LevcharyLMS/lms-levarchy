@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
     .filter((p) => p.role === "STUDENT")
     .map((p) => ({
       ...p,
-      student_profiles: memoryDb.state.studentProfiles.find((sp) => sp.user_id === p.id) || null,
+      student_profiles: memoryDb.state.student_profiles.find((sp) => sp.user_id === p.id) || null,
     }));
 
   return NextResponse.json({ students: fallbackStudents });
