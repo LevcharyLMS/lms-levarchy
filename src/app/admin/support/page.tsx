@@ -26,6 +26,7 @@ export default function AdminSupportPage() {
 
   const commTabs = [
     { label: "Broadcast Announcements", href: "/admin/messages" },
+    { label: "Message", href: "/admin/direct-messages" },
     { label: "Notifications Feed", href: "/admin/notifications" },
     {
       label: "Support Tickets",

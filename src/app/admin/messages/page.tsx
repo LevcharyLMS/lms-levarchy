@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { db } from "@/lib/data-store";
 import { useAuth } from "@/context/auth-context";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -33,6 +34,24 @@ export default function AdminMessagesPage() {
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  // Direct Chat state (Admin <-> Instructor)
+  const searchParams = useSearchParams();
+  const [activeView, setActiveView] = useState<"logs" | "direct">(
+    searchParams.get("view") === "direct" ? "direct" : "logs"
+  );
+
+  useEffect(() => {
+    setActiveView(searchParams.get("view") === "direct" ? "direct" : "logs");
+  }, [searchParams]);
+  const [instructorsList, setInstructorsList] = useState<any[]>([]);
+  const [instructorSearch, setInstructorSearch] = useState("");
+  const [selectedInstructor, setSelectedInstructor] = useState<any | null>(null);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [directMessages, setDirectMessages] = useState<any[]>([]);
+  const [directText, setDirectText] = useState("");
+  const [loadingChat, setLoadingChat] = useState(false);
+  const [sendingDirect, setSendingDirect] = useState(false);
+
   useEffect(() => {
     fetch("/api/admin/messages/broadcast")
       .then((r) => r.json())
@@ -40,6 +59,21 @@ export default function AdminMessagesPage() {
         if (d.users) setUsers(d.users);
       })
       .catch((err) => console.error("Failed to load user directory:", err));
+
+    fetch("/api/admin/instructors")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.instructors) {
+          const normalized = d.instructors.map((inst: any) => ({
+            id: inst.user?.id || inst.user_id || inst.id,
+            first_name: inst.user?.first_name || inst.first_name || "Instructor",
+            last_name: inst.user?.last_name || inst.last_name || "",
+            email: inst.user?.email || inst.email || "",
+          }));
+          setInstructorsList(normalized);
+        }
+      })
+      .catch((err) => console.error("Failed to load instructors:", err));
   }, []);
 
   const handleBroadcast = async (e: React.FormEvent) => {
@@ -96,8 +130,69 @@ export default function AdminMessagesPage() {
     }
   };
 
+  const instructors = instructorsList.filter((u) => {
+    if (!instructorSearch.trim()) return true;
+    const q = instructorSearch.toLowerCase();
+    return (
+      `${u.first_name || ""} ${u.last_name || ""}`.toLowerCase().includes(q) ||
+      (u.email || "").toLowerCase().includes(q)
+    );
+  });
+
+  const openInstructorChat = async (instructor: any) => {
+    const adminId = currentAdmin?.id || "usr-admin-1";
+    setSelectedInstructor(instructor);
+    setLoadingChat(true);
+    try {
+      const res = await fetch(
+        `/api/messages?userId=${encodeURIComponent(adminId)}&recipientId=${encodeURIComponent(instructor.id)}`
+      );
+      const data = await res.json();
+      if (data.conversationId) {
+        setConversationId(data.conversationId);
+        const msgRes = await fetch(
+          `/api/messages?conversationId=${encodeURIComponent(data.conversationId)}&userId=${encodeURIComponent(adminId)}`
+        );
+        const msgData = await msgRes.json();
+        setDirectMessages(msgData.messages || []);
+      }
+    } catch (err) {
+      console.error("Failed to open instructor chat:", err);
+    } finally {
+      setLoadingChat(false);
+    }
+  };
+
+  const handleSendDirect = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!conversationId || !directText.trim()) return;
+    const adminId = currentAdmin?.id || "usr-admin-1";
+    setSendingDirect(true);
+    try {
+      const res = await fetch("/api/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conversationId,
+          senderId: adminId,
+          text: directText.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (data.message) {
+        setDirectMessages((prev) => [...prev, data.message]);
+        setDirectText("");
+      }
+    } catch (err) {
+      console.error("Failed to send direct message:", err);
+    } finally {
+      setSendingDirect(false);
+    }
+  };
+
   const commTabs = [
     { label: "Broadcast Announcements", href: "/admin/messages" },
+    { label: "Message", href: "/admin/direct-messages" },
     { label: "Notifications Feed", href: "/admin/notifications" },
     { label: "Support Tickets", href: "/admin/support" },
   ];
@@ -306,7 +401,128 @@ export default function AdminMessagesPage() {
         </div>
       )}
 
-      {/* Messages Supervision Table */}
+      {activeView === "direct" ? (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden min-h-[480px]">
+          {/* Instructor Directory */}
+          <div className="border-r border-slate-200 flex flex-col">
+            <div className="p-3 border-b border-slate-100">
+              <input
+                type="text"
+                value={instructorSearch}
+                onChange={(e) => setInstructorSearch(e.target.value)}
+                placeholder="Search instructors..."
+                className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+              />
+            </div>
+            <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+              {instructors.length === 0 ? (
+                <p className="p-4 text-xs text-slate-400 text-center">No instructors found.</p>
+              ) : (
+                instructors.map((inst) => (
+                  <button
+                    key={inst.id}
+                    onClick={() => openInstructorChat(inst)}
+                    className={`w-full text-left p-3.5 hover:bg-slate-50 transition-colors flex items-center justify-between ${
+                      selectedInstructor?.id === inst.id ? "bg-teal-50/70 border-l-2 border-teal-600" : ""
+                    }`}
+                  >
+                    <div>
+                      <p className="text-xs font-semibold text-slate-800">
+                        {inst.first_name} {inst.last_name}
+                      </p>
+                      <p className="text-[11px] text-slate-500">{inst.email}</p>
+                    </div>
+                    <GraduationCap className="w-4 h-4 text-teal-600 shrink-0" />
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Chat Thread */}
+          <div className="md:col-span-2 flex flex-col">
+            {!selectedInstructor ? (
+              <div className="flex-1 flex flex-col items-center justify-center text-slate-400 p-6 text-center">
+                <MessageSquare className="w-8 h-8 mb-2 opacity-40" />
+                <p className="text-xs font-medium">Select an instructor on the left to start a 1-on-1 chat.</p>
+              </div>
+            ) : (
+              <>
+                <div className="p-3.5 border-b border-slate-200 bg-slate-50/60 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-bold text-slate-800">
+                      {selectedInstructor.first_name} {selectedInstructor.last_name}
+                    </p>
+                    <p className="text-[11px] text-slate-500">{selectedInstructor.email}</p>
+                  </div>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-teal-100 text-teal-800">
+                    INSTRUCTOR
+                  </span>
+                </div>
+
+                <div className="flex-1 p-4 overflow-y-auto space-y-3 max-h-[360px]">
+                  {loadingChat ? (
+                    <p className="text-xs text-slate-400 text-center py-8">Loading conversation...</p>
+                  ) : directMessages.length === 0 ? (
+                    <p className="text-xs text-slate-400 text-center py-8">
+                      No messages yet. Say hello to {selectedInstructor.first_name}!
+                    </p>
+                  ) : (
+                    directMessages.map((msg: any) => {
+                      const isMe = msg.sender_id === (currentAdmin?.id || "usr-admin-1");
+                      return (
+                        <div
+                          key={msg.id}
+                          className={`flex ${isMe ? "justify-end" : "justify-start"}`}
+                        >
+                          <div
+                            className={`max-w-[75%] rounded-xl px-3.5 py-2 text-xs ${
+                              isMe
+                                ? "bg-teal-600 text-white"
+                                : "bg-slate-100 text-slate-800"
+                            }`}
+                          >
+                            <p>{msg.body}</p>
+                            <p
+                              className={`text-[10px] mt-1 ${
+                                isMe ? "text-teal-100" : "text-slate-400"
+                              }`}
+                            >
+                              {new Date(msg.created_at).toLocaleTimeString()}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                <form
+                  onSubmit={handleSendDirect}
+                  className="p-3 border-t border-slate-200 flex items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    value={directText}
+                    onChange={(e) => setDirectText(e.target.value)}
+                    placeholder={`Message ${selectedInstructor.first_name}...`}
+                    className="flex-1 px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+                  />
+                  <Button
+                    type="submit"
+                    disabled={sendingDirect || !directText.trim()}
+                    className="h-8 px-3 text-xs bg-teal-600 hover:bg-teal-700 text-white flex items-center gap-1.5"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{sendingDirect ? "Sending..." : "Send"}</span>
+                  </Button>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
+      ) : (
+      /* Messages Supervision Table */
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -320,7 +536,14 @@ export default function AdminMessagesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
-              {messages.map((m) => (
+              {messages.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="p-8 text-center text-slate-400">
+                    No broadcasts or supervised messages found yet.
+                  </td>
+                </tr>
+              ) : (
+                messages.map((m) => (
                 <tr key={m.id} className="hover:bg-slate-50/60 transition-colors">
                   <td className="p-4 font-mono font-medium text-navy-950">{m.id}</td>
                   <td className="p-4 font-mono text-slate-600">{m.sender_id}</td>
@@ -340,11 +563,13 @@ export default function AdminMessagesPage() {
                     )}
                   </td>
                 </tr>
-              ))}
+              ))
+              )}
             </tbody>
           </table>
         </div>
       </div>
+      )}
     </div>
   );
 }
