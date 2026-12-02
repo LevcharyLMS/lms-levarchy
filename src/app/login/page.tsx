@@ -46,7 +46,8 @@ export default function LoginPage() {
       const isOnboarded = isStudentOnboarded(studentProfile, user);
       router.push(isOnboarded ? "/student/dashboard" : "/student/onboarding");
     } else if (user.role === "TUTOR" || user.role === "INSTRUCTOR") {
-      router.push("/instructor/dashboard");
+      const isInstructorOnboarded = Boolean(user.state && user.country);
+      router.push(isInstructorOnboarded ? "/instructor/dashboard" : "/instructor/onboarding");
     } else {
       router.push("/admin/dashboard");
     }

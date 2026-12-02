@@ -138,7 +138,7 @@ export default function RegisterPage() {
     if (role === "STUDENT") {
       router.push("/student/onboarding");
     } else {
-      router.push("/instructor/application");
+      router.push("/instructor/onboarding");
     }
   };
 

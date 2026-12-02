@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import {
   LayoutDashboard,
@@ -26,8 +26,17 @@ import { useAuth } from "@/context/auth-context";
 
 export default function TutorLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Mandatory onboarding gate for all instructors (new and old)
+  useEffect(() => {
+    if (user && pathname !== "/instructor/onboarding" && (!user.state || !user.country)) {
+      router.push("/instructor/onboarding");
+    }
+  }, [user, pathname, router]);
+
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
 
@@ -59,6 +68,10 @@ export default function TutorLayout({ children }: { children: React.ReactNode })
       })
       .catch(() => {});
   }, [user?.id, pathname]);
+
+  if (pathname === "/instructor/onboarding") {
+    return <>{children}</>;
+  }
 
   // Exact 10 items in requested sequence:
   // 1. dashboard

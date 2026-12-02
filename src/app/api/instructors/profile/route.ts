@@ -3,13 +3,13 @@ import { cookies } from "next/headers";
 import { SupabaseDbService } from "@/lib/supabase-db";
 
 function getUserIdFromSession(req: Request): string | null {
-  const cookieStore = cookies();
-  const sessionCookie = cookieStore.get("levchary_session");
-  if (sessionCookie?.value) {
-    try {
+  try {
+    const cookieStore = cookies();
+    const sessionCookie = cookieStore.get("levchary_session");
+    if (sessionCookie?.value) {
       return JSON.parse(sessionCookie.value).userId;
-    } catch {}
-  }
+    }
+  } catch {}
   const authHeader = req.headers.get("authorization");
   if (authHeader?.startsWith("Bearer ")) {
     return authHeader.replace("Bearer ", "").trim();
@@ -51,6 +51,9 @@ export async function PATCH(req: Request) {
       firstName,
       lastName,
       phone,
+      city,
+      state,
+      country,
       headline,
       qualifications,
       bio,
@@ -58,11 +61,14 @@ export async function PATCH(req: Request) {
       preferredFormat,
     } = body;
 
-    // 1. Update basic profile
+    // 1. Update basic profile (including flexible city/state/country when instructor moves)
     const userUpdates: any = {};
     if (firstName) userUpdates.first_name = firstName.trim();
     if (lastName) userUpdates.last_name = lastName.trim();
     if (phone !== undefined) userUpdates.phone = phone;
+    if (city !== undefined) userUpdates.city = city;
+    if (state !== undefined) userUpdates.state = state;
+    if (country !== undefined) userUpdates.country = country;
 
     let updatedUser = null;
     if (Object.keys(userUpdates).length > 0) {

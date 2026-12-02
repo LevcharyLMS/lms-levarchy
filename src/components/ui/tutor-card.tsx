@@ -21,7 +21,10 @@ export function TutorCard({ tutor, basePath = "/student/instructors" }: TutorCar
 
   const displayName = formatDisplayName(user?.first_name, user?.last_name);
   const initials = `${user?.first_name?.[0] || "I"}${user?.last_name?.[0] || ""}`;
-  const location = [user?.city, user?.state].filter(Boolean).join(", ") || "Remote / Verified";
+  const isVerified = String(user?.verification_status || "").toUpperCase() === "VERIFIED";
+  const location = isVerified
+    ? [user?.state, user?.country].filter(Boolean).join(", ") || "Verified"
+    : "Address not verified";
   const profileHref = `${basePath}/${tutor.user_id}`;
 
   return (
@@ -33,8 +36,8 @@ export function TutorCard({ tutor, basePath = "/student/instructors" }: TutorCar
               <AvatarImage src={user?.avatar_url || ""} alt={displayName} />
               <AvatarFallback>{initials}</AvatarFallback>
             </Avatar>
-            {tutor.is_approved && (
-              <div className="absolute -bottom-1 -right-1 bg-teal-600 text-white rounded-full p-0.5 shadow" title="Verified Levchary Instructor">
+            {isVerified && (
+              <div className="absolute -bottom-1 -right-1 bg-teal-600 text-white rounded-full p-0.5 shadow" title="Admin Verified Instructor">
                 <ShieldCheck className="w-3.5 h-3.5" />
               </div>
             )}
@@ -53,8 +56,13 @@ export function TutorCard({ tutor, basePath = "/student/instructors" }: TutorCar
             </div>
 
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              {/* Dynamic Instructor Classification Badge: Faculty vs Tutor */}
-              {(tutor.instructor_type === "FACULTY" || (!tutor.instructor_type && tutor.experience_years && tutor.experience_years >= 4)) ? (
+              {/* Dynamic Instructor Classification Badge: Faculty vs Tutor vs Both */}
+              {tutor.instructor_type === ("BOTH" as any) ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-bold">
+                  <GraduationCap className="w-3 h-3 text-indigo-600" />
+                  <span>Tutor & Faculty</span>
+                </span>
+              ) : (tutor.instructor_type === "FACULTY" || (!tutor.instructor_type && tutor.experience_years && tutor.experience_years >= 4)) ? (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold">
                   <GraduationCap className="w-3 h-3 text-purple-600" />
                   <span>Faculty</span>
@@ -63,6 +71,15 @@ export function TutorCard({ tutor, basePath = "/student/instructors" }: TutorCar
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px] font-bold">
                   <ShieldCheck className="w-3 h-3 text-teal-600" />
                   <span>Tutor</span>
+                </span>
+              )}
+              {isVerified ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                  Verified
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                  Unverified
                 </span>
               )}
               <StatusBadge status={tutor.preferred_format || "VIRTUAL"} />

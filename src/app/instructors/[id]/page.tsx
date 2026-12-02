@@ -43,7 +43,10 @@ export default async function InstructorDetailPage({ params }: InstructorPagePro
   const { user, classes = [] } = instructor;
   const instructorDisplayName = formatDisplayName(user.first_name, user.last_name);
   const initials = `${user.first_name?.[0] || "I"}${user.last_name?.[0] || ""}`;
-  const location = [user.city, user.state].filter(Boolean).join(", ") || "Remote / Verified";
+  const isVerified = String((user as any).verification_status || "").toUpperCase() === "VERIFIED";
+  const location = isVerified
+    ? [user.state, user.country].filter(Boolean).join(", ") || "Verified"
+    : "Address not verified";
 
   return (
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-10 max-w-6xl">
@@ -68,10 +71,10 @@ export default async function InstructorDetailPage({ params }: InstructorPagePro
                   {initials}
                 </AvatarFallback>
               </Avatar>
-              {instructor.is_approved && (
+              {isVerified && (
                 <div
                   className="absolute -bottom-1 -right-1 bg-teal-600 text-white rounded-full p-1.5 shadow"
-                  title="Verified Levchary Academic Instructor"
+                  title="Admin Verified Instructor"
                 >
                   <ShieldCheck className="w-4 h-4" />
                 </div>
@@ -84,9 +87,13 @@ export default async function InstructorDetailPage({ params }: InstructorPagePro
                   {instructorDisplayName}
                 </h1>
                 <StatusBadge status={instructor.preferred_format || "BOTH"} />
-                {instructor.is_approved && (
+                {isVerified ? (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                    Verified Faculty
+                    Verified
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                    Unverified
                   </span>
                 )}
               </div>
