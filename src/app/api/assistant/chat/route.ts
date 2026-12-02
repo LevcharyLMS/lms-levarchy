@@ -147,9 +147,18 @@ export async function POST(req: NextRequest) {
       qLower.includes("guarantee") ||
       qLower.includes("dispute")
     ) {
+      let cancellationHours = 24;
+      try {
+        const settingsRows = await SupabaseDbService.query(
+          `SELECT value FROM platform_settings WHERE key = 'cancellation_window_hours' LIMIT 1`
+        );
+        const parsed = parseInt(String(settingsRows?.[0]?.value ?? ""), 10);
+        if (!Number.isNaN(parsed) && parsed > 0) cancellationHours = parsed;
+      } catch {}
+
       return NextResponse.json({
         reply:
-          "All tuition transactions are locked in an immutable financial snapshot with escrow protection. If you cancel at least 48 hours before class start, you receive an automated 100% full refund with zero cancellation penalties.",
+          `All tuition transactions are locked in an immutable financial snapshot with escrow protection. If you cancel at least ${cancellationHours} hours before class start, you receive an automated 100% full refund with zero cancellation penalties.`,
         chips: [
           { label: "Read Terms & Policy", link: "/terms" },
           { label: "Find an Instructor", link: "/find-instructors" },
