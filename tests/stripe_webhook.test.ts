@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import Stripe from 'stripe';
 import { POST } from '@/app/api/webhooks/stripe/route';
-import { BookingService } from '@/services/booking';
+import { SupabaseDbService } from '@/lib/supabase-db';
 
 describe('Stripe Webhook Security & Idempotency', () => {
   const testSecret = 'whsec_test_secret_1234567890';
@@ -39,10 +39,11 @@ describe('Stripe Webhook Security & Idempotency', () => {
     expect(data.error).toContain('Webhook signature verification failed');
   });
 
-  it('accepts valid signed webhook and enforces idempotency on duplicate events', async () => {
+  it('accepts valid signed webhook, persists to DB, and enforces idempotency on duplicate events', async () => {
+    const querySpy = vi.spyOn(SupabaseDbService, 'query').mockResolvedValue([]);
     const updateSpy = vi
-      .spyOn(BookingService, 'updateBookingStatus')
-      .mockResolvedValue({} as any);
+      .spyOn(SupabaseDbService, 'updateBookingStatus')
+      .mockResolvedValue({ id: 'bk-test-123', status: 'CONFIRMED' } as any);
 
     const payload = JSON.stringify({
       id: 'evt_valid_unique_001',
@@ -86,5 +87,46 @@ describe('Stripe Webhook Security & Idempotency', () => {
     expect(updateSpy).toHaveBeenCalledTimes(1);
 
     updateSpy.mockRestore();
+    querySpy.mockRestore();
+  });
+
+  it('enforces durable DB idempotency even when in-memory cache is cold', async () => {
+    const querySpy = vi
+      .spyOn(SupabaseDbService, 'query')
+      .mockResolvedValue([{ id: 'pay-existing-001' }]);
+    const updateSpy = vi.spyOn(SupabaseDbService, 'updateBookingStatus');
+
+    const payload = JSON.stringify({
+      id: 'evt_cold_start_dup_999',
+      type: 'checkout.session.completed',
+      data: {
+        object: {
+          id: 'cs_test_999',
+          metadata: { bookingId: 'bk-test-999' },
+        },
+      },
+    });
+
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+      apiVersion: '2024-11-20.acacia' as any,
+    });
+    const header = stripe.webhooks.generateTestHeaderString({
+      payload,
+      secret: testSecret,
+    });
+
+    const req = new NextRequest('http://localhost:3000/api/webhooks/stripe', {
+      method: 'POST',
+      headers: { 'stripe-signature': header },
+      body: payload,
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.message).toBe('Event already processed.');
+    expect(updateSpy).not.toHaveBeenCalled();
+
+    updateSpy.mockRestore();
+    querySpy.mockRestore();
   });
 });
