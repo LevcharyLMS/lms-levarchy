@@ -151,7 +151,7 @@ export async function POST(req: NextRequest) {
         reply:
           "All tuition transactions are locked in an immutable financial snapshot with escrow protection. If you cancel at least 48 hours before class start, you receive an automated 100% full refund with zero cancellation penalties.",
         chips: [
-          { label: "Read Terms & Policy", link: "/terms-of-service" },
+          { label: "Read Terms & Policy", link: "/terms" },
           { label: "Find an Instructor", link: "/find-instructors" },
         ],
         type: "FAQ",
